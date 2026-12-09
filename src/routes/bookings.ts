@@ -1,8 +1,12 @@
 import { Hono } from "hono";
+import type { AppEnv } from "../types.js";
 
-export const bookings = new Hono();
+export const bookings = new Hono<AppEnv>();
 
-bookings.get("/", (c) => c.json({ bookings: [] }));
+bookings.get("/", (c) => {
+  const payload = c.get("jwtPayload");
+  return c.json({ userId: payload.sub, bookings: [] });
+});
 
 bookings.get("/:id", (c) => {
   const id = c.req.param("id");

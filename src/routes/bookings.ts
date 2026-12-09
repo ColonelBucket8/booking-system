@@ -1,5 +1,14 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../types.js";
+import { z } from "zod";
+import { defineHandler } from "hono/handler";
+
+const createBookingSchema = z.object({
+  roomId: z.string().min(1),
+  startTime: z.iso.datetime(),
+  endTime: z.iso.datetime(),
+  notes: z.string().max(500).optional(),
+});
 
 export const bookings = new Hono<AppEnv>();
 
@@ -14,9 +23,12 @@ bookings.get("/:id", (c) => {
   return c.json({ id, status });
 });
 
-bookings.post("/", async (c) => {
-  const body = await c.req.json();
-  return c.json({ created: body }, 201);
-});
+bookings.post(
+  "/",
+  defineHandler({ json: createBookingSchema })<AppEnv>(async (c, { json }) => {
+    const userId = c.get("jwtPayload").sub;
+    return c.json({ userId, created: json }, 201);
+  }),
+);
 
 bookings.delete("/:id", (c) => c.body(null, 204));

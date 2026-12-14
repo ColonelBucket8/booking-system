@@ -42,7 +42,12 @@ export const listBookingsResponseSchema = z.object({
   total: z.number().int().min(0),
 });
 
+export const bookingIdParamSchema = z.object({
+  id: z.string().min(1),
+});
+
 export type Booking = z.infer<typeof bookingSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
 export type ListBookingsResponse = z.infer<typeof listBookingsResponseSchema>;
+export type BookingIdParam = z.infer<typeof bookingIdParamSchema>;

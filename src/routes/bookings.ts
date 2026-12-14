@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { defineHandler } from "hono/handler";
 import {
+  bookingIdParamSchema,
   createBookingSchema,
   listBookingsQuerySchema,
   listBookingsResponseSchema,
@@ -24,11 +25,22 @@ bookings.get(
   }),
 );
 
-bookings.get("/:id", (c) => {
-  const id = c.req.param("id");
-  const status = c.req.query("status");
-  return c.json({ id, status });
-});
+bookings.get(
+  "/:id",
+  defineHandler({ param: bookingIdParamSchema })<AppEnv>((c, { param }) => {
+    const userId = c.get("jwtPayload").sub;
+    return {
+      id: param.id,
+      userId,
+      roomId: "room-1",
+      status: "pending",
+      startTime: new Date().toISOString(),
+      endTime: new Date(Date.now() + 3600_000).toISOString(),
+      notes: null,
+      createdAt: new Date().toISOString(),
+    };
+  }),
+);
 
 bookings.post(
   "/",
@@ -38,4 +50,9 @@ bookings.post(
   }),
 );
 
-bookings.delete("/:id", (c) => c.body(null, 204));
+bookings.delete(
+  "/:id",
+  defineHandler({ param: bookingIdParamSchema })<AppEnv>((c) => {
+    return null;
+  }),
+);

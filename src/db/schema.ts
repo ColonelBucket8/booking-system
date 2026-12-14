@@ -1,0 +1,25 @@
+import { pgEnum, pgTable, uuid, text, timestamp, index } from "drizzle-orm/pg-core";
+import { BOOKING_STATUSES } from "../schemas/bookings.js";
+
+export const bookingStatusEnum = pgEnum("booking_status", BOOKING_STATUSES);
+
+export const bookingsTable = pgTable(
+  "bookings",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: text("user_id").notNull(),
+    roomId: text("room_id").notNull(),
+    status: bookingStatusEnum("status").notNull().default("pending"),
+    startTime: timestamp("start_time", { withTimezone: true }).notNull(),
+    endTime: timestamp("end_time", { withTimezone: true }).notNull(),
+    notes: text("notes"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index("bookings_room_time_idx").on(t.roomId, t.startTime, t.endTime),
+    index("bookings_user_idx").on(t.userId),
+  ],
+);
+
+export type BookingRow = typeof bookingsTable.$inferSelect;
+export type NewBookingRow = typeof bookingsTable.$inferInsert;

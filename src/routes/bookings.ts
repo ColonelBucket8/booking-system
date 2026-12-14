@@ -1,21 +1,28 @@
 import { Hono } from "hono";
-import type { AppEnv } from "../types.js";
-import { z } from "zod";
 import { defineHandler } from "hono/handler";
-
-const createBookingSchema = z.object({
-  roomId: z.string().min(1),
-  startTime: z.iso.datetime(),
-  endTime: z.iso.datetime(),
-  notes: z.string().max(500).optional(),
-});
+import {
+  createBookingSchema,
+  listBookingsQuerySchema,
+  listBookingsResponseSchema,
+} from "../schemas/bookings.js";
+import type { AppEnv } from "../types.js";
 
 export const bookings = new Hono<AppEnv>();
 
-bookings.get("/", (c) => {
-  const payload = c.get("jwtPayload");
-  return c.json({ userId: payload.sub, bookings: [] });
-});
+bookings.get(
+  "/",
+  defineHandler({
+    query: listBookingsQuerySchema,
+    response: listBookingsResponseSchema,
+  })<AppEnv>((_c, { query }) => {
+    return {
+      items: [],
+      page: query.page,
+      limit: query.limit,
+      total: 0,
+    };
+  }),
+);
 
 bookings.get("/:id", (c) => {
   const id = c.req.param("id");

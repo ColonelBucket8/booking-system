@@ -4,6 +4,8 @@ import { logger } from "hono/logger";
 import { timing } from "./middleware/timing.js";
 import { auth } from "./routes/auth.js";
 import { bookings } from "./routes/bookings.js";
+import { db } from "./db/index.js";
+import { sql } from "drizzle-orm";
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret-change-me";
 
@@ -17,7 +19,21 @@ app.get("/", (c) => {
 });
 
 app.route("/auth", auth);
-
+app.get("/health/db", async (c) => {
+  try {
+    await db.execute(sql`SELECT 1`);
+    return c.json({ ok: true, db: "connected" });
+  } catch (err) {
+    return c.json(
+      {
+        ok: false,
+        db: "disconnected",
+        error: err instanceof Error ? err.message : "Unknown error",
+      },
+      503,
+    );
+  }
+});
 app.use("/bookings/*", jwt({ secret: JWT_SECRET, alg: "HS256" }));
 app.route("/bookings", bookings);
 

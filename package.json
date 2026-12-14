@@ -4,7 +4,8 @@
   "scripts": {
     "dev": "tsx watch --env-file=.env src/index.ts",
     "build": "tsc",
-    "start": "node --env-file=.env dist/index.js"
+    "start": "node --env-file=.env dist/index.js",
+    "test": "tsx --test --env-file=.env tests/**/*.test.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.4",

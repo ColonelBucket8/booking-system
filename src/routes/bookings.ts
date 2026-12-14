@@ -1,58 +1,59 @@
-import { Hono } from "hono";
-import { defineHandler } from "hono/handler";
 import {
   bookingIdParamSchema,
+  bookingSchema,
   createBookingSchema,
   listBookingsQuerySchema,
   listBookingsResponseSchema,
 } from "../schemas/bookings.js";
 import type { AppEnv } from "../types.js";
+import {
+  createBooking,
+  deleteBooking,
+  getBookingById,
+  listBookings,
+} from "../services/bookings.js";
+import { createFactory } from "hono/factory";
 
-export const bookings = new Hono<AppEnv>();
+const factory = createFactory<AppEnv>();
+export const bookings = factory.createApp();
 
 bookings.get(
   "/",
-  defineHandler({
+  factory.defineHandler({
     query: listBookingsQuerySchema,
     response: listBookingsResponseSchema,
-  })<AppEnv>((_c, { query }) => {
-    return {
-      items: [],
-      page: query.page,
-      limit: query.limit,
-      total: 0,
-    };
+  })((c, { query }) => {
+    const userId = c.get("jwtPayload").sub;
+    return listBookings(userId, query);
   }),
 );
 
 bookings.get(
   "/:id",
-  defineHandler({ param: bookingIdParamSchema })<AppEnv>((c, { param }) => {
-    const userId = c.get("jwtPayload").sub;
-    return {
-      id: param.id,
-      userId,
-      roomId: "room-1",
-      status: "pending",
-      startTime: new Date().toISOString(),
-      endTime: new Date(Date.now() + 3600_000).toISOString(),
-      notes: null,
-      createdAt: new Date().toISOString(),
-    };
-  }),
+  factory.defineHandler({ param: bookingIdParamSchema, response: bookingSchema })(
+    (c, { param }) => {
+      const userId = c.get("jwtPayload").sub;
+      return getBookingById(userId, param.id);
+    },
+  ),
 );
 
 bookings.post(
   "/",
-  defineHandler({ json: createBookingSchema })<AppEnv>(async (c, { json }) => {
-    const userId = c.get("jwtPayload").sub;
-    return c.json({ userId, created: json }, 201);
-  }),
+  factory.defineHandler({ json: createBookingSchema, response: bookingSchema })(
+    async (c, { json }) => {
+      const userId = c.get("jwtPayload").sub;
+      c.status(201);
+      return createBooking(userId, json);
+    },
+  ),
 );
 
 bookings.delete(
   "/:id",
-  defineHandler({ param: bookingIdParamSchema })<AppEnv>((c) => {
+  factory.defineHandler({ param: bookingIdParamSchema })(async (c, { param }) => {
+    const userId = c.get("jwtPayload").sub;
+    await deleteBooking(userId, param.id);
     return null;
   }),
 );

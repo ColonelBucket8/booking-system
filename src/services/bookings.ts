@@ -1,5 +1,10 @@
 import { and, count, desc, eq, gt, gte, lt, lte, ne } from "drizzle-orm";
-import type { Booking, CreateBookingInput, ListBookingsQuery } from "../schemas/bookings.js";
+import type {
+  Booking,
+  CreateBookingInput,
+  ListBookingsQuery,
+  UpdateBookingInput,
+} from "../schemas/bookings.js";
 import { bookingsTable, type BookingRow } from "../db/schema.js";
 import { db } from "../db/index.js";
 import { HTTPException } from "hono/http-exception";
@@ -94,6 +99,71 @@ export async function createBooking(userId: string, input: CreateBookingInput): 
     .returning();
 
   return toBooking(created);
+}
+
+export async function updateBooking(
+  userId: string,
+  id: string,
+  input: UpdateBookingInput,
+): Promise<Booking> {
+  const [existing] = await db
+    .select()
+    .from(bookingsTable)
+    .where(and(eq(bookingsTable.userId, userId), eq(bookingsTable.id, id)))
+    .limit(1);
+
+  if (!existing) {
+    throw new HTTPException(404, { message: "Booking not found" });
+  }
+
+  const nextRoomId = input.roomId ?? existing.roomId;
+  const nextStatus = input.status ?? existing.status;
+  const nextStartTime = input.startTime ? new Date(input.startTime) : existing.startTime;
+  const nextEndTime = input.endTime ? new Date(input.endTime) : existing.endTime;
+
+  if (nextEndTime <= nextStartTime) {
+    throw new HTTPException(400, { message: "endTime must be after startTime" });
+  }
+
+  const slotChanged =
+    nextRoomId !== existing.roomId ||
+    nextStartTime.getTime() !== existing.startTime.getTime() ||
+    nextEndTime.getTime() !== existing.endTime.getTime() ||
+    existing.status === "cancelled";
+
+  if (nextStatus !== "cancelled" && slotChanged) {
+    const [conflict] = await db
+      .select({ id: bookingsTable.id })
+      .from(bookingsTable)
+      .where(
+        and(
+          ne(bookingsTable.id, id),
+          eq(bookingsTable.roomId, nextRoomId),
+          ne(bookingsTable.status, "cancelled"),
+          lt(bookingsTable.startTime, nextEndTime),
+          gt(bookingsTable.endTime, nextStartTime),
+        ),
+      )
+      .limit(1);
+
+    if (conflict) {
+      throw new HTTPException(409, { message: "Room already booked for this time slot" });
+    }
+  }
+
+  const [updated] = await db
+    .update(bookingsTable)
+    .set({
+      roomId: nextRoomId,
+      startTime: nextStartTime,
+      endTime: nextEndTime,
+      status: nextStatus,
+      ...(input.notes !== undefined ? { notes: input.notes } : {}),
+    })
+    .where(and(eq(bookingsTable.id, id), eq(bookingsTable.userId, userId)))
+    .returning();
+
+  return toBooking(updated);
 }
 
 export async function deleteBooking(userId: string, id: string): Promise<void> {

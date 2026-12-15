@@ -46,8 +46,25 @@ export const bookingIdParamSchema = z.object({
   id: z.uuid(),
 });
 
+export const updateBookingSchema = z
+  .object({
+    roomId: z.string().min(1).optional(),
+    status: z.enum(BOOKING_STATUSES).optional(),
+    startTime: z.iso.datetime().optional(),
+    endTime: z.iso.datetime().optional(),
+    notes: z.string().max(500).nullable().optional(),
+  })
+  .refine((d) => Object.keys(d).length > 0, {
+    message: "At least one field must be provided.",
+  })
+  .refine((d) => !d.startTime || !d.endTime || new Date(d.endTime) > new Date(d.startTime), {
+    message: "endTime must be after startTime",
+    path: ["endTime"],
+  });
+
 export type Booking = z.infer<typeof bookingSchema>;
 export type CreateBookingInput = z.infer<typeof createBookingSchema>;
 export type ListBookingsQuery = z.infer<typeof listBookingsQuerySchema>;
 export type ListBookingsResponse = z.infer<typeof listBookingsResponseSchema>;
 export type BookingIdParam = z.infer<typeof bookingIdParamSchema>;
+export type UpdateBookingInput = z.infer<typeof updateBookingSchema>;

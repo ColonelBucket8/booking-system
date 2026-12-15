@@ -109,6 +109,99 @@ describe("bookings API", () => {
     assert.equal(res.status, 400);
   });
 
+  it("PATCH /bookings/:id updates status and clears notes (200)", async () => {
+    const res = await app.request(`/bookings/${bookingId}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status: "confirmed", notes: null }),
+    });
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as { status: string; notes: string | null };
+    assert.equal(body.status, "confirmed");
+    assert.equal(body.notes, null);
+  });
+
+  it("PATCH /bookings/:id reschedules without self-conflict (200)", async () => {
+    const res = await app.request(`/bookings/${bookingId}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        startTime: "2026-12-20T10:30:00Z",
+        endTime: "2026-12-20T11:30:00Z",
+      }),
+    });
+    assert.equal(res.status, 200);
+  });
+
+  it("PATCH /bookings/:id rejects empty body and invalid time range (400)", async () => {
+    const emptyRes = await app.request(`/bookings/${bookingId}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(emptyRes.status, 400);
+
+    const badTimeRes = await app.request(`/bookings/${bookingId}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ endTime: "2026-12-20T09:00:00Z" }),
+    });
+    assert.equal(badTimeRes.status, 400);
+  });
+
+  it("PATCH /bookings/:id rejects overlapping slot (409) and missing id (404)", async () => {
+    const otherRes = await app.request("/bookings", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        roomId: testRoomId,
+        startTime: "2026-12-20T14:00:00Z",
+        endTime: "2026-12-20T15:00:00Z",
+      }),
+    });
+    assert.equal(otherRes.status, 201);
+    const other = (await otherRes.json()) as { id: string };
+    createdIds.push(other.id);
+
+    const conflictRes = await app.request(`/bookings/${bookingId}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        startTime: "2026-12-20T14:30:00Z",
+        endTime: "2026-12-20T15:30:00Z",
+      }),
+    });
+    assert.equal(conflictRes.status, 409);
+
+    const missingRes = await app.request(`/bookings/${crypto.randomUUID()}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ status: "cancelled" }),
+    });
+    assert.equal(missingRes.status, 404);
+  });
+
   it("DELETE /bookings/:id deletes booking (204) and subsequent GET returns 404", async () => {
     const delRes = await app.request(`/bookings/${bookingId}`, {
       method: "DELETE",

@@ -4,6 +4,7 @@ import {
   createBookingSchema,
   listBookingsQuerySchema,
   listBookingsResponseSchema,
+  updateBookingSchema,
 } from "../schemas/bookings.js";
 import type { AppEnv } from "../types.js";
 import {
@@ -11,6 +12,7 @@ import {
   deleteBooking,
   getBookingById,
   listBookings,
+  updateBooking,
 } from "../services/bookings.js";
 import { createFactory } from "hono/factory";
 
@@ -47,6 +49,19 @@ bookings.post(
       return createBooking(userId, json);
     },
   ),
+);
+
+bookings.patch(
+  "/:id",
+  factory.defineHandler({
+    param: bookingIdParamSchema,
+    json: updateBookingSchema,
+    response: bookingSchema,
+  })(async (c, { param, json }) => {
+    console.log("test");
+    const userId = c.get("jwtPayload").sub;
+    return updateBooking(userId, param.id, json);
+  }),
 );
 
 bookings.delete(

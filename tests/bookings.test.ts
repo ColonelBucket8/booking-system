@@ -41,6 +41,30 @@ describe("bookings API", () => {
   it("GET /bookings without token returns 401", async () => {
     const res = await app.request("/bookings");
     assert.equal(res.status, 401);
+    const body = (await res.json()) as { error: string };
+    assert.equal(body.error, "no authorization included in request");
+    assert.ok(res.headers.get("www-authenticate"));
+  });
+
+  it("GET /unknown-route returns 404 JSON", async () => {
+    const res = await app.request("/unknown-route");
+    assert.equal(res.status, 404);
+    const body = (await res.json()) as { error: string };
+    assert.deepEqual(body, { error: "Not found" });
+  });
+
+  it("POST /bookings with malformed JSON returns 400 JSON", async () => {
+    const res = await app.request("/bookings", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: "{bad",
+    });
+    assert.equal(res.status, 400);
+    const body = (await res.json()) as { error: string };
+    assert.deepEqual(body, { error: "Malformed JSON in request body" });
   });
 
   it("POST /bookings creates a booking (201)", async () => {

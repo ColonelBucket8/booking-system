@@ -6,6 +6,7 @@ import { auth } from "./routes/auth.js";
 import { bookings } from "./routes/bookings.js";
 import { db } from "./db/index.js";
 import { sql } from "drizzle-orm";
+import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
 
 const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret-change-me";
 
@@ -36,5 +37,8 @@ app.get("/health/db", async (c) => {
 });
 app.use("/bookings/*", jwt({ secret: JWT_SECRET, alg: "HS256" }));
 app.route("/bookings", bookings);
+
+app.notFound(notFoundHandler);
+app.onError(errorHandler);
 
 export default app;

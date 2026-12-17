@@ -7,8 +7,9 @@ import { bookings } from "./routes/bookings.js";
 import { db } from "./db/index.js";
 import { sql } from "drizzle-orm";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js";
+import { env } from "./env.js";
 
-const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret-change-me";
+const JWT_SECRET = env.JWT_SECRET;
 
 const app = new Hono();
 

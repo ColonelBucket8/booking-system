@@ -1,7 +1,8 @@
 import { Hono } from "hono";
 import { sign } from "hono/jwt";
+import { env } from "../env.js";
 
-const JWT_SECRET = process.env.JWT_SECRET ?? "dev-secret-change-me";
+const JWT_SECRET = env.JWT_SECRET;
 
 export const auth = new Hono();
 

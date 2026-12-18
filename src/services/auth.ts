@@ -7,6 +7,8 @@ import { env } from "../env.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import type { AuthResponse, LoginInput, RegisterInput } from "../schemas/auth.js";
 
+const TOKEN_TTL_SECONDS = 60 * 60 * 24;
+
 async function issueToken(user: { id: string; email: string }): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   return sign(
@@ -14,7 +16,7 @@ async function issueToken(user: { id: string; email: string }): Promise<string> 
       sub: user.id,
       email: user.email,
       iat: now,
-      exp: now + 3600,
+      exp: now + TOKEN_TTL_SECONDS,
     },
     env.JWT_SECRET,
     "HS256",

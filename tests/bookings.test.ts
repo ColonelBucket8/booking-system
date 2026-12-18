@@ -31,6 +31,30 @@ describe("bookings API", () => {
     await pool.end();
   });
 
+  it("GET /health returns 200 with security and CORS headers", async () => {
+    const res = await app.request("/health", {
+      headers: { Origin: "http://localhost:5173" },
+    });
+    assert.equal(res.status, 200);
+    assert.deepEqual(await res.json(), { ok: true });
+    assert.equal(res.headers.get("x-content-type-options"), "nosniff");
+    assert.ok(res.headers.get("access-control-allow-origin"));
+  });
+
+  it("POST /bookings rejects payload over 100 KB (413)", async () => {
+    const oversized = JSON.stringify({ notes: "a".repeat(101 * 1024) });
+    const res = await app.request("/bookings", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: oversized,
+    });
+    assert.equal(res.status, 413);
+    assert.deepEqual(await res.json(), { error: "Payload too large" });
+  });
+
   it("GET /health/db returns 200 connected", async () => {
     const res = await app.request("/health/db");
     assert.equal(res.status, 200);

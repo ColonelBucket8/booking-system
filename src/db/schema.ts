@@ -21,5 +21,15 @@ export const bookingsTable = pgTable(
   ],
 );
 
+export const usersTable = pgTable("users", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export type BookingRow = typeof bookingsTable.$inferSelect;
 export type NewBookingRow = typeof bookingsTable.$inferInsert;
+export type UserRow = typeof usersTable.$inferSelect;
+export type NewUserRow = typeof usersTable.$inferInsert;

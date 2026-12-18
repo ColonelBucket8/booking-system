@@ -1,23 +1,21 @@
 import { Hono } from "hono";
-import { sign } from "hono/jwt";
-import { env } from "../env.js";
-
-const JWT_SECRET = env.JWT_SECRET;
+import { defineHandler } from "hono/handler";
+import { authResponseSchema, loginSchema, registerSchema } from "../schemas/auth.js";
+import { loginUser, registerUser } from "../services/auth.js";
 
 export const auth = new Hono();
 
-auth.post("/login", async (c) => {
-  const { email, password } = await c.req.json<{ email?: string; password?: string }>();
-  if (!email || !password) {
-    return c.json({ error: "Invalid credentials" }, 401);
-  }
+auth.post(
+  "/register",
+  defineHandler({ json: registerSchema, response: authResponseSchema })(async (c, { json }) => {
+    c.status(201);
+    return registerUser(json);
+  }),
+);
 
-  const now = Math.floor(Date.now() / 1000);
-  const token = await sign(
-    { sub: "user_123", email, iat: now, exp: now + 3600 },
-    JWT_SECRET,
-    "HS256",
-  );
-
-  return c.json({ token });
-});
+auth.post(
+  "/login",
+  defineHandler({ json: loginSchema, response: authResponseSchema })((_c, { json }) => {
+    return loginUser(json);
+  }),
+);

@@ -1,34 +1,77 @@
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import { after, before, describe, it } from "node:test";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import app from "../src/app.js";
 import { db, pool } from "../src/db/index.js";
-import { bookingsTable } from "../src/db/schema.js";
+import { bookingsTable, usersTable } from "../src/db/schema.js";
 
 describe("bookings API", () => {
   const testRoomId = `test-room-${crypto.randomUUID()}`;
+  const testEmail = `test-${crypto.randomUUID()}@example.com`;
+  const testPassword = "password123";
   const createdIds: string[] = [];
+  let testUserId = "";
   let token = "";
   let bookingId = "";
 
   before(async () => {
-    const res = await app.request("/auth/login", {
+    const res = await app.request("/auth/register", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "test@example.com", password: "secret" }),
+      body: JSON.stringify({ email: testEmail, password: testPassword, name: "Test User" }),
     });
-    assert.equal(res.status, 200);
-    const body = (await res.json()) as { token: string };
+    assert.equal(res.status, 201);
+    const body = (await res.json()) as { token: string; user: { id: string; email: string } };
     assert.ok(body.token);
+    assert.equal(body.user.email, testEmail.toLowerCase());
     token = body.token;
+    testUserId = body.user.id;
   });
 
   after(async () => {
     if (createdIds.length > 0) {
       await db.delete(bookingsTable).where(inArray(bookingsTable.id, createdIds));
     }
+    if (testUserId) {
+      await db.delete(usersTable).where(eq(usersTable.id, testUserId));
+    }
     await pool.end();
+  });
+
+  it("POST /auth/register rejects weak password (400) and duplicate email (409)", async () => {
+    const weakRes = await app.request("/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "short@example.com", password: "123", name: "Short" }),
+    });
+    assert.equal(weakRes.status, 400);
+
+    const dupRes = await app.request("/auth/register", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: testEmail, password: testPassword, name: "Dup" }),
+    });
+    assert.equal(dupRes.status, 409);
+  });
+
+  it("POST /auth/login succeeds (200) and rejects wrong password (401)", async () => {
+    const okRes = await app.request("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: testEmail, password: testPassword }),
+    });
+    assert.equal(okRes.status, 200);
+    const okBody = (await okRes.json()) as { token: string; user: { id: string } };
+    assert.ok(okBody.token);
+    assert.equal(okBody.user.id, testUserId);
+
+    const badRes = await app.request("/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: testEmail, password: "wrong-password" }),
+    });
+    assert.equal(badRes.status, 401);
   });
 
   it("GET /health returns 200 with security and CORS headers", async () => {

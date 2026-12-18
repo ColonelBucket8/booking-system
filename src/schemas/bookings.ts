@@ -5,7 +5,7 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 
 export const bookingSchema = z.object({
   id: z.string(),
-  userId: z.string(),
+  userId: z.uuid(),
   roomId: z.string(),
   status: z.enum(BOOKING_STATUSES),
   startTime: z.iso.datetime(),

@@ -15,6 +15,13 @@
       "when": 1797607840486,
       "tag": "0001_amusing_kabuki",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797611370801,
+      "tag": "0002_curvy_sir_ram",
+      "breakpoints": true
     }
   ]
 }

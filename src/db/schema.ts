@@ -3,11 +3,21 @@ import { BOOKING_STATUSES } from "../schemas/bookings.js";
 
 export const bookingStatusEnum = pgEnum("booking_status", BOOKING_STATUSES);
 
+export const usersTable = pgTable("users", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  email: text("email").notNull().unique(),
+  passwordHash: text("password_hash").notNull(),
+  name: text("name").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const bookingsTable = pgTable(
   "bookings",
   {
     id: uuid("id").defaultRandom().primaryKey(),
-    userId: text("user_id").notNull(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => usersTable.id, { onDelete: "cascade" }),
     roomId: text("room_id").notNull(),
     status: bookingStatusEnum("status").notNull().default("pending"),
     startTime: timestamp("start_time", { withTimezone: true }).notNull(),
@@ -20,14 +30,6 @@ export const bookingsTable = pgTable(
     index("bookings_user_idx").on(t.userId),
   ],
 );
-
-export const usersTable = pgTable("users", {
-  id: uuid("id").defaultRandom().primaryKey(),
-  email: text("email").notNull().unique(),
-  passwordHash: text("password_hash").notNull(),
-  name: text("name").notNull(),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-});
 
 export type BookingRow = typeof bookingsTable.$inferSelect;
 export type NewBookingRow = typeof bookingsTable.$inferInsert;

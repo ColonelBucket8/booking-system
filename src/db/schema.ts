@@ -1,4 +1,4 @@
-import { pgEnum, pgTable, uuid, text, timestamp, index } from "drizzle-orm/pg-core";
+import { pgEnum, pgTable, uuid, text, timestamp, index, integer } from "drizzle-orm/pg-core";
 import { BOOKING_STATUSES } from "../schemas/bookings.js";
 
 export const bookingStatusEnum = pgEnum("booking_status", BOOKING_STATUSES);
@@ -11,6 +11,14 @@ export const usersTable = pgTable("users", {
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
 
+export const roomsTable = pgTable("rooms", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  name: text("name").notNull().unique(),
+  capacity: integer("capacity").notNull(),
+  location: text("location"),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});
+
 export const bookingsTable = pgTable(
   "bookings",
   {
@@ -18,7 +26,9 @@ export const bookingsTable = pgTable(
     userId: uuid("user_id")
       .notNull()
       .references(() => usersTable.id, { onDelete: "cascade" }),
-    roomId: text("room_id").notNull(),
+    roomId: uuid("room_id")
+      .notNull()
+      .references(() => roomsTable.id, { onDelete: "restrict" }),
     status: bookingStatusEnum("status").notNull().default("pending"),
     startTime: timestamp("start_time", { withTimezone: true }).notNull(),
     endTime: timestamp("end_time", { withTimezone: true }).notNull(),
@@ -35,3 +45,5 @@ export type BookingRow = typeof bookingsTable.$inferSelect;
 export type NewBookingRow = typeof bookingsTable.$inferInsert;
 export type UserRow = typeof usersTable.$inferSelect;
 export type NewUserRow = typeof usersTable.$inferInsert;
+export type RoomRow = typeof roomsTable.$inferSelect;
+export type NewRoomRow = typeof roomsTable.$inferInsert;

@@ -6,7 +6,7 @@ export type BookingStatus = (typeof BOOKING_STATUSES)[number];
 export const bookingSchema = z.object({
   id: z.string(),
   userId: z.uuid(),
-  roomId: z.string(),
+  roomId: z.uuid(),
   status: z.enum(BOOKING_STATUSES),
   startTime: z.iso.datetime(),
   endTime: z.iso.datetime(),
@@ -16,7 +16,7 @@ export const bookingSchema = z.object({
 
 export const createBookingSchema = z
   .object({
-    roomId: z.string().min(1),
+    roomId: z.uuid(),
     startTime: z.iso.datetime(),
     endTime: z.iso.datetime(),
     notes: z.string().max(500).optional(),
@@ -28,7 +28,7 @@ export const createBookingSchema = z
 
 export const listBookingsQuerySchema = z.object({
   status: z.enum(BOOKING_STATUSES).optional(),
-  roomId: z.string().min(1).optional(),
+  roomId: z.uuid().optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
   page: z.coerce.number().int().min(1).default(1),
@@ -48,7 +48,7 @@ export const bookingIdParamSchema = z.object({
 
 export const updateBookingSchema = z
   .object({
-    roomId: z.string().min(1).optional(),
+    roomId: z.uuid().optional(),
     status: z.enum(BOOKING_STATUSES).optional(),
     startTime: z.iso.datetime().optional(),
     endTime: z.iso.datetime().optional(),

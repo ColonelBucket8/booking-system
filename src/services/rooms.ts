@@ -6,6 +6,7 @@ import type {
   Room,
   RoomAvailabilityQuery,
   RoomAvailabilityResponse,
+  UpdateRoomInput,
 } from "../schemas/rooms.js";
 import { HTTPException } from "hono/http-exception";
 
@@ -93,4 +94,53 @@ export async function getRoomAvailability(
     available: conflicts.length === 0,
     conflicts,
   };
+}
+
+export async function updateRoom(id: string, input: UpdateRoomInput): Promise<Room> {
+  const existing = await getRoomById(id);
+
+  if (input.name !== undefined && input.name !== existing.name) {
+    const [duplicate] = await db
+      .select({ id: roomsTable.id })
+      .from(roomsTable)
+      .where(and(eq(roomsTable.name, input.name), ne(roomsTable.id, id)))
+      .limit(1);
+
+    if (duplicate) {
+      throw new HTTPException(409, { message: "Room name already exists" });
+    }
+  }
+
+  const [updated] = await db
+    .update(roomsTable)
+    .set({
+      name: input.name ?? existing.name,
+      capacity: input.capacity ?? existing.capacity,
+      ...(input.location !== undefined ? { location: input.location } : {}),
+    })
+    .where(eq(roomsTable.id, id))
+    .returning();
+
+  return toRoom(updated);
+}
+
+export async function deleteRoom(id: string): Promise<void> {
+  const [hasBooking] = await db
+    .select({ id: bookingsTable.id })
+    .from(bookingsTable)
+    .where(eq(bookingsTable.roomId, id))
+    .limit(1);
+
+  if (hasBooking) {
+    throw new HTTPException(409, { message: "Cannot delete room with existing bookings" });
+  }
+
+  const [deleted] = await db
+    .delete(roomsTable)
+    .where(eq(roomsTable.id, id))
+    .returning({ id: roomsTable.id });
+
+  if (!deleted) {
+    throw new HTTPException(404, { message: "Room not found" });
+  }
 }

@@ -224,6 +224,72 @@ describe("bookings API", () => {
     assert.equal(dupRes.status, 409);
   });
 
+  it("PATCH /rooms/:id updates room (200), rejects empty body (400), and missing id (404)", async () => {
+    const okRes = await app.request(`/rooms/${testRoomId}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ capacity: 12, location: null }),
+    });
+    assert.equal(okRes.status, 200);
+    const updated = (await okRes.json()) as { capacity: number; location: string | null };
+    assert.equal(updated.capacity, 12);
+    assert.equal(updated.location, null);
+
+    const emptyRes = await app.request(`/rooms/${testRoomId}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({}),
+    });
+    assert.equal(emptyRes.status, 400);
+
+    const missingRes = await app.request(`/rooms/${crypto.randomUUID()}`, {
+      method: "PATCH",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ capacity: 6 }),
+    });
+    assert.equal(missingRes.status, 404);
+  });
+
+  it("DELETE /rooms/:id rejects room with bookings (409) and deletes empty room (204 -> 404)", async () => {
+    const busyDel = await app.request(`/rooms/${testRoomId}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(busyDel.status, 409);
+
+    const tmpRoomRes = await app.request("/rooms", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name: `Temp-${crypto.randomUUID()}`, capacity: 2 }),
+    });
+    assert.equal(tmpRoomRes.status, 201);
+    const tmpRoom = (await tmpRoomRes.json()) as { id: string };
+
+    const delRes = await app.request(`/rooms/${tmpRoom.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(delRes.status, 204);
+
+    const againRes = await app.request(`/rooms/${tmpRoom.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(againRes.status, 404);
+  });
+
   it("GET /rooms/:id/availability reports conflicts during booked slot and free outside", async () => {
     const busyRes = await app.request(
       `/rooms/${testRoomId}/availability?from=2026-12-20T10:15:00Z&to=2026-12-20T10:45:00Z`,

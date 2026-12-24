@@ -6,8 +6,16 @@ import {
   roomAvailabilityResponseSchema,
   roomIdParamSchema,
   roomSchema,
+  updateRoomSchema,
 } from "../schemas/rooms.js";
-import { createRoom, getRoomAvailability, getRoomById, listRooms } from "../services/rooms.js";
+import {
+  createRoom,
+  deleteRoom,
+  getRoomAvailability,
+  getRoomById,
+  listRooms,
+  updateRoom,
+} from "../services/rooms.js";
 import type { AppEnv } from "../types.js";
 
 const factory = createFactory<AppEnv>();
@@ -49,5 +57,24 @@ rooms.post(
   })(async (c, { json }) => {
     c.status(201);
     return createRoom(json);
+  }),
+);
+
+rooms.patch(
+  "/:id",
+  factory.defineHandler({
+    param: roomIdParamSchema,
+    json: updateRoomSchema,
+    response: roomSchema,
+  })((_c, { param, json }) => {
+    return updateRoom(param.id, json);
+  }),
+);
+
+rooms.delete(
+  "/:id",
+  factory.defineHandler({ param: roomIdParamSchema })(async (_c, { param }) => {
+    await deleteRoom(param.id);
+    return null;
   }),
 );

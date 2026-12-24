@@ -36,8 +36,19 @@ export const roomAvailabilityResponseSchema = z.object({
   ),
 });
 
+export const updateRoomSchema = z
+  .object({
+    name: z.string().trim().min(1).max(100).optional(),
+    capacity: z.number().int().min(1).max(1000).optional(),
+    location: z.string().trim().max(200).nullable().optional(),
+  })
+  .refine((d) => Object.keys(d).length > 0, {
+    message: "At least one field must be provided.",
+  });
+
 export type Room = z.infer<typeof roomSchema>;
 export type CreateRoomInput = z.infer<typeof createRoomSchema>;
 export type RoomIdParam = z.infer<typeof roomIdParamSchema>;
 export type RoomAvailabilityQuery = z.infer<typeof roomAvailabilityQuerySchema>;
 export type RoomAvailabilityResponse = z.infer<typeof roomAvailabilityResponseSchema>;
+export type UpdateRoomInput = z.infer<typeof updateRoomSchema>;

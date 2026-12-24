@@ -11,6 +11,7 @@ import { env } from "./env.js";
 import { secureHeaders } from "hono/secure-headers";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
+import { rooms } from "./routes/rooms.js";
 
 const JWT_SECRET = env.JWT_SECRET;
 
@@ -58,6 +59,8 @@ app.get("/health/db", async (c) => {
 app.get("/health", (c) => c.json({ ok: true }));
 app.use("/bookings/*", jwt({ secret: JWT_SECRET, alg: "HS256" }));
 app.route("/bookings", bookings);
+app.use("/rooms/*", jwt({ secret: JWT_SECRET, alg: "HS256" }));
+app.route("/rooms", rooms);
 
 app.notFound(notFoundHandler);
 app.onError(errorHandler);

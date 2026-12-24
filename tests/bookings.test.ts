@@ -4,13 +4,14 @@ import { after, before, describe, it } from "node:test";
 import { eq, inArray } from "drizzle-orm";
 import app from "../src/app.js";
 import { db, pool } from "../src/db/index.js";
-import { bookingsTable, usersTable } from "../src/db/schema.js";
+import { bookingsTable, roomsTable, usersTable } from "../src/db/schema.js";
 
 describe("bookings API", () => {
-  const testRoomId = `test-room-${crypto.randomUUID()}`;
+  const testRoomName = `Room-${crypto.randomUUID()}`;
   const testEmail = `test-${crypto.randomUUID()}@example.com`;
   const testPassword = "password123";
   const createdIds: string[] = [];
+  let testRoomId = "";
   let testUserId = "";
   let token = "";
   let bookingId = "";
@@ -27,11 +28,26 @@ describe("bookings API", () => {
     assert.equal(body.user.email, testEmail.toLowerCase());
     token = body.token;
     testUserId = body.user.id;
+
+    const roomRes = await app.request("/rooms", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name: testRoomName, capacity: 8, location: "Floor 2" }),
+    });
+    assert.equal(roomRes.status, 201);
+    const room = (await roomRes.json()) as { id: string; name: string };
+    testRoomId = room.id;
   });
 
   after(async () => {
     if (createdIds.length > 0) {
       await db.delete(bookingsTable).where(inArray(bookingsTable.id, createdIds));
+    }
+    if (testRoomId) {
+      await db.delete(roomsTable).where(eq(roomsTable.id, testRoomId));
     }
     if (testUserId) {
       await db.delete(usersTable).where(eq(usersTable.id, testUserId));
@@ -171,6 +187,64 @@ describe("bookings API", () => {
       }),
     });
     assert.equal(res.status, 409);
+  });
+
+  it("POST /bookings rejects unknown roomId FK (400)", async () => {
+    const res = await app.request("/bookings", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        roomId: crypto.randomUUID(),
+        startTime: "2026-12-20T10:00:00Z",
+        endTime: "2026-12-20T11:00:00Z",
+      }),
+    });
+    assert.equal(res.status, 400);
+  });
+
+  it("GET /rooms lists test room and POST /rooms rejects duplicate name (409)", async () => {
+    const listRes = await app.request("/rooms", {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    assert.equal(listRes.status, 200);
+    const roomsList = (await listRes.json()) as Array<{ id: string }>;
+    assert.ok(roomsList.some((r) => r.id === testRoomId));
+
+    const dupRes = await app.request("/rooms", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ name: testRoomName, capacity: 4 }),
+    });
+    assert.equal(dupRes.status, 409);
+  });
+
+  it("GET /rooms/:id/availability reports conflicts during booked slot and free outside", async () => {
+    const busyRes = await app.request(
+      `/rooms/${testRoomId}/availability?from=2026-12-20T10:15:00Z&to=2026-12-20T10:45:00Z`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    assert.equal(busyRes.status, 200);
+    const busy = (await busyRes.json()) as {
+      available: boolean;
+      conflicts: Array<{ id: string }>;
+    };
+    assert.equal(busy.available, false);
+    assert.equal(busy.conflicts[0]?.id, bookingId);
+
+    const freeRes = await app.request(
+      `/rooms/${testRoomId}/availability?from=2026-12-20T12:00:00Z&to=2026-12-20T13:00:00Z`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    assert.equal(freeRes.status, 200);
+    const free = (await freeRes.json()) as { available: boolean; conflicts: unknown[] };
+    assert.equal(free.available, true);
+    assert.equal(free.conflicts.length, 0);
   });
 
   it("GET /bookings lists created booking", async () => {

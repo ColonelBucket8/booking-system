@@ -100,6 +100,27 @@ describe("bookings API", () => {
     assert.ok(res.headers.get("access-control-allow-origin"));
   });
 
+  it("GET /openapi.json returns OpenAPI 3.1 spec with core paths", async () => {
+    const res = await app.request("/openapi.json");
+    assert.equal(res.status, 200);
+    const body = (await res.json()) as {
+      openapi: string;
+      paths: Record<string, unknown>;
+    };
+    assert.equal(body.openapi, "3.1.0");
+    assert.ok("/auth/register" in body.paths);
+    assert.ok("/rooms" in body.paths);
+    assert.ok("/bookings" in body.paths);
+  });
+
+  it("GET /docs returns HTML referencing /openapi.json", async () => {
+    const res = await app.request("/docs");
+    assert.equal(res.status, 200);
+    assert.ok(res.headers.get("content-type")?.includes("text/html"));
+    const html = await res.text();
+    assert.ok(html.includes("/openapi.json"));
+  });
+
   it("POST /bookings rejects payload over 100 KB (413)", async () => {
     const oversized = JSON.stringify({ notes: "a".repeat(101 * 1024) });
     const res = await app.request("/bookings", {

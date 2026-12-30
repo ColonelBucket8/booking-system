@@ -12,6 +12,7 @@ import { secureHeaders } from "hono/secure-headers";
 import { cors } from "hono/cors";
 import { bodyLimit } from "hono/body-limit";
 import { rooms } from "./routes/rooms.js";
+import { docsHtml, openApiSpec } from "./openapi.js";
 
 const JWT_SECRET = env.JWT_SECRET;
 
@@ -57,6 +58,8 @@ app.get("/health/db", async (c) => {
   }
 });
 app.get("/health", (c) => c.json({ ok: true }));
+app.get("/openapi.json", (c) => c.json(openApiSpec));
+app.get("/docs", (c) => c.html(docsHtml));
 app.use("/bookings/*", jwt({ secret: JWT_SECRET, alg: "HS256" }));
 app.route("/bookings", bookings);
 app.use("/rooms/*", jwt({ secret: JWT_SECRET, alg: "HS256" }));
